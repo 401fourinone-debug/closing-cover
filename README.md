@@ -1,0 +1,6 @@
+# 封面產生器
+填寫後列印成 A4 封面。填寫內容只存在使用者的瀏覽器，不會上傳。
+
+字型授權：
+- 教育部標準楷書 5.0：中華民國教育部，CC BY-ND 3.0 TW（未修改）
+- LINE Seed TW：© LY Corporation，SIL Open Font License 1.1（https://scripts.sil.org/OFL）
