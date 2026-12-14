@@ -7,8 +7,11 @@
 <title>結案封面</title>
 <style>
 @font-face { font-family: "EduKai"; src: url("fonts/edukai-5.0.ttf") format("truetype"); font-weight: 400; unicode-range: U+0100-10FFFF; } /* 教育部標準楷書 5.0，CC BY-ND 3.0 TW，中華民國教育部 */
-@font-face { font-family: "LINE Seed TW"; src: url("fonts/LINESeedTW_TTF_Rg.ttf") format("truetype"); font-weight: 400; }
-@font-face { font-family: "LINE Seed TW"; src: url("fonts/LINESeedTW_TTF_Bd.ttf") format("truetype"); font-weight: 700; }
+/* 平板、手機沒有內建楷體時，英數字用這兩個：教育部楷書縮成 94%（寬度和楷體-繁相同），連字號用霞鶩文楷（教育部的連字號太長） */
+@font-face { font-family: "EduKai Latin"; src: url("fonts/edukai-5.0.ttf") format("truetype"); font-weight: 400; unicode-range: U+0020-002C, U+002E-007E; size-adjust: 94%; }
+@font-face { font-family: "WenKai Hyphen"; src: url("fonts/LXGWWenKaiTC-hyphen.ttf") format("truetype"); font-weight: 400; unicode-range: U+002D; size-adjust: 94%; }
+@font-face { font-family: "LINE Seed TW"; src: url("fonts/LINESeedTW_TTF_Rg.woff2") format("woff2"), url("fonts/LINESeedTW_TTF_Rg.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "LINE Seed TW"; src: url("fonts/LINESeedTW_TTF_Bd.woff2") format("woff2"), url("fonts/LINESeedTW_TTF_Bd.ttf") format("truetype"); font-weight: 700; }
 
 :root {
   --ink: #1f2328;
@@ -17,11 +20,12 @@
   --accent: #2f5d8a;
   --bg: #eef1f4;
   --font: "LINE Seed TW", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-  /* 封面用教育部標準楷書（fonts/edukai-5.0.ttf，英數字除外）；缺字或英數字依序改用標楷體、楷體-繁，再退回 LINE Seed */
-  --kai: "EduKai", "BiauKai", "標楷體-繁", "標楷體", "DFKai-SB", "TW-Kai", "TW-Kai-98_1", "Kaiti TC", "LINE Seed TW", serif;
+  /* 封面用教育部標準楷書（fonts/edukai-5.0.ttf，英數字除外）；缺字或英數字依序改用標楷體、楷體-繁；都沒有（平板、手機）就用 EduKai Latin，再退回 LINE Seed */
+  --kai: "EduKai", "BiauKai", "標楷體-繁", "標楷體", "DFKai-SB", "TW-Kai", "TW-Kai-98_1", "Kaiti TC", "EduKai Latin", "WenKai Hyphen", "LINE Seed TW", serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* 平板、手機不要自動放大文字 */
 body { font-family: var(--font); color: var(--ink); background: var(--bg); }
 
 /* ===== 畫面：左邊填寫，右邊 A4 預覽 ===== */
@@ -29,6 +33,8 @@ body { font-family: var(--font); color: var(--ink); background: var(--bg); }
 .editor { background: #fff; border-right: 1px solid var(--line); padding: 20px 22px 80px; overflow-y: auto; height: 100vh; position: sticky; top: 0; }
 .preview-wrap { padding: 28px; overflow: auto; height: 100vh; }
 .preview-scale { transform-origin: top left; }
+.font-tip { display: none; background: #fff4d6; border: 1px solid #e0b84a; border-radius: 6px; padding: 8px 12px; margin-bottom: 14px; font-size: 14px; line-height: 1.6; }
+.font-tip.show { display: block; }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .sync { font-size: 13px; line-height: 1.6; border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap; }
@@ -152,7 +158,7 @@ body.editing .add-block { display: flex; }
 @page { size: A4; margin: 0; }
 @media print {
   html, body { background: #fff; }
-  .editor { display: none !important; }
+  .editor, .font-tip { display: none !important; }
   .app { display: block; }
   .preview-wrap { padding: 0; height: auto; overflow: visible; }
   .preview-scale { transform: none !important; width: auto !important; margin: 0 !important; }
@@ -216,6 +222,7 @@ body.editing .add-block { display: flex; }
   </aside>
 
   <main class="preview-wrap" id="previewWrap">
+    <div class="font-tip" id="fontTip"></div>
     <div class="preview-scale" id="previewScale">
       <div class="pages" id="pages"></div>
     </div>
@@ -864,6 +871,18 @@ renderSync();
 renderEditor();
 renderPages();
 document.fonts && document.fonts.ready.then(() => { fitAll(); scalePreview(); });
+// 楷書字型還沒載入（第一次打開、網路慢）或載入失敗時，在預覽上方說明，避免誤以為字型跑掉
+(async () => {
+  if (!document.fonts) return;
+  const tip = document.getElementById("fontTip");
+  const show = t => { tip.textContent = t; tip.classList.add("show"); };
+  const t = setTimeout(() => show("楷書字型載入中，請稍候。載入完成前，預覽會暫時顯示別的字型。"), 800);
+  let ok = false;
+  try { ok = (await document.fonts.load('20px "EduKai"', "國")).length > 0; } catch (e) {}
+  clearTimeout(t); tip.classList.remove("show");
+  if (!ok) show("楷書字型沒有載入成功，現在顯示的是別的字型。請確認網路後重新整理頁面，再列印。");
+  fitAll(); scalePreview();
+})();
 </script>
 </body>
 </html>
